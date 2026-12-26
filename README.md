@@ -1,0 +1,2 @@
+# autojoin.lua
+death
