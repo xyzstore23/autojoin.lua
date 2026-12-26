@@ -1,66 +1,56 @@
 local Players = game:GetService("Players")
 
+local RAIO = 100 -- só anda se estiver até essa distância do ponto salvo
+
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local ativo = false
-local sessao = 0
-local botao
+local alvo
 
 -- remove o botão de uma execução anterior
 local antigo = playerGui:FindFirstChild("AutoJoin")
 if antigo then antigo:Destroy() end
 
-local function parar()
-	ativo = false
-	sessao = sessao + 1
-	botao.Text = "Auto Join: OFF"
-	local char = player.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if hum and root then
-		hum:MoveTo(root.Position)
-	end
-end
-
-local function iniciar()
-	local char = player.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not (hum and root) then return end
-
-	ativo = true
-	sessao = sessao + 1
-	local minhaSessao = sessao
-	botao.Text = "Auto Join: ON"
-
-	-- anda na direção em que o personagem está virado
-	local olhar = root.CFrame.LookVector
-	local direcao = Vector3.new(olhar.X, 0, olhar.Z).Unit
-	local ultimaPos = root.Position
-
-	task.spawn(function()
-		while sessao == minhaSessao and player.Character == char and hum.Health > 0 do
-			-- salto grande de posição = teleportou para a partida
-			if (root.Position - ultimaPos).Magnitude > 30 then break end
-			ultimaPos = root.Position
-			hum:MoveTo(root.Position + direcao * 10)
-			task.wait(0.2)
-		end
-		if sessao == minhaSessao then parar() end
-	end)
-end
-
 local gui = Instance.new("ScreenGui")
 gui.Name = "AutoJoin"
-gui.ResetOnSpawn = false
+gui.ResetOnSpawn = false -- o botão continua depois de morrer
 gui.Parent = playerGui
 
-botao = Instance.new("TextButton")
+local botao = Instance.new("TextButton")
 botao.Size = UDim2.fromOffset(150, 40)
 botao.Position = UDim2.new(0, 10, 0.5, 0)
 botao.Text = "Auto Join: OFF"
 botao.Parent = gui
 
+local function pegarPersonagem()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return hum, root
+end
+
 botao.Activated:Connect(function()
-	if ativo then parar() else iniciar() end
+	local hum, root = pegarPersonagem()
+	if not ativo then
+		if not root then return end
+		alvo = root.Position -- salva o ponto da área de entrada
+		ativo = true
+	else
+		ativo = false
+		if hum and root then hum:MoveTo(root.Position) end
+	end
+	botao.Text = ativo and "Auto Join: ON" or "Auto Join: OFF"
+end)
+
+task.spawn(function()
+	while gui.Parent do
+		local hum, root = pegarPersonagem()
+		if ativo and hum and root and hum.Health > 0 then
+			local distancia = (alvo - root.Position).Magnitude
+			if distancia > 3 and distancia < RAIO then
+				hum:MoveTo(alvo)
+			end
+		end
+		task.wait(0.2)
+	end
 end)
