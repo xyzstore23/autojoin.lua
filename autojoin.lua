@@ -1,11 +1,9 @@
 local Players = game:GetService("Players")
 
-local RAIO = 100 -- só anda se estiver até essa distância do ponto salvo
+local RAIO = 200 -- só anda perto de onde começou (lobby), para não andar na partida
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
-local ativo = false
-local alvo
 
 -- remove o botão de uma execução anterior
 local antigo = playerGui:FindFirstChild("AutoJoin")
@@ -19,8 +17,10 @@ gui.Parent = playerGui
 local botao = Instance.new("TextButton")
 botao.Size = UDim2.fromOffset(150, 40)
 botao.Position = UDim2.new(0, 10, 0.5, 0)
-botao.Text = "Auto Join: OFF"
 botao.Parent = gui
+
+local ativo = false
+local inicio, direcao
 
 local function pegarPersonagem()
 	local char = player.Character
@@ -29,26 +29,36 @@ local function pegarPersonagem()
 	return hum, root
 end
 
+local function ligar()
+	local char = player.Character or player.CharacterAdded:Wait()
+	local root = char:WaitForChild("HumanoidRootPart")
+	-- "frente" = para onde a câmera está olhando agora
+	local olhar = workspace.CurrentCamera.CFrame.LookVector
+	direcao = Vector3.new(olhar.X, 0, olhar.Z).Unit
+	inicio = root.Position
+	ativo = true
+	botao.Text = "Auto Join: ON"
+end
+
 botao.Activated:Connect(function()
-	local hum, root = pegarPersonagem()
-	if not ativo then
-		if not root then return end
-		alvo = root.Position -- salva o ponto da área de entrada
-		ativo = true
-	else
+	if ativo then
 		ativo = false
+		botao.Text = "Auto Join: OFF"
+		local hum, root = pegarPersonagem()
 		if hum and root then hum:MoveTo(root.Position) end
+	else
+		ligar()
 	end
-	botao.Text = ativo and "Auto Join: ON" or "Auto Join: OFF"
 end)
+
+ligar() -- já começa ligado
 
 task.spawn(function()
 	while gui.Parent do
 		local hum, root = pegarPersonagem()
 		if ativo and hum and root and hum.Health > 0 then
-			local distancia = (alvo - root.Position).Magnitude
-			if distancia > 3 and distancia < RAIO then
-				hum:MoveTo(alvo)
+			if (root.Position - inicio).Magnitude < RAIO then
+				hum:MoveTo(root.Position + direcao * 10)
 			end
 		end
 		task.wait(0.2)
